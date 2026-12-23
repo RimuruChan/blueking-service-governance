@@ -26,6 +26,9 @@ import (
 	"github.com/pkg/errors"
 )
 
+// MaxApmAppNameLen 蓝鲸监控允许的 APM 应用名最大长度。
+const MaxApmAppNameLen = 50
+
 var (
 	validateOnce sync.Once
 
@@ -52,8 +55,8 @@ func (r *CreateApmAppReq) Validate() error {
 		return err
 	}
 
-	if len(r.AppName) > 50 {
-		return errors.New("app_name length must be less than 50")
+	if len(r.AppName) > MaxApmAppNameLen {
+		return errors.Errorf("app_name length must not exceed %d", MaxApmAppNameLen)
 	}
 
 	return nil

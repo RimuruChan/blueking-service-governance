@@ -330,14 +330,14 @@ func (s *UserGroupService) SyncMembersForWorkspace(
 	s.EnsureMembersForEnvs(ctx, bkMonitorProjectID, envNames, expectedMembers, operator)
 }
 
-// SyncMembersForEnvWithRetry 在 APM 创建后，对单个环境告警组同步成员
+// SyncMembersForEnvWithRetry 在 APM 创建后，对单个 APM 告警组同步成员
 func (s *UserGroupService) SyncMembersForEnvWithRetry(
 	ctx context.Context,
 	ws *workspace.Workspace,
-	envName, operator string,
+	apmName, operator string,
 ) {
-	if envName == "" {
-		log.Warnf(ctx, "envName is empty, skip sync admin/sre for env(with retry)")
+	if apmName == "" {
+		log.Warnf(ctx, "apmName is empty, skip sync admin/sre for apm(with retry)")
 		return
 	}
 
@@ -350,21 +350,21 @@ func (s *UserGroupService) SyncMembersForEnvWithRetry(
 	expectedMembers, err := s.listPermMgrMembers(ctx, ws.ID)
 	if err != nil {
 		log.Errorf(
-			ctx, "list admin/sre members failed, skip sync(with retry), ws=%s, env=%s, err=%v", ws.ID, envName, err,
+			ctx, "list admin/sre members failed, skip sync(with retry), ws=%s, apm=%s, err=%v", ws.ID, apmName, err,
 		)
 		return
 	}
 	if len(expectedMembers) == 0 {
 		log.Warnf(
-			ctx, "no admin/sre members, skip sync(with retry), ws=%s, env=%s, bk_biz_id=%d",
-			ws.ID, envName, bkMonitorProjectID,
+			ctx, "no admin/sre members, skip sync(with retry), ws=%s, apm=%s, bk_biz_id=%d",
+			ws.ID, apmName, bkMonitorProjectID,
 		)
 		return
 	}
 
 	log.Debugf(
-		ctx, "sync admin/sre to user group with retry, ws=%s, env=%s, bk_biz_id=%d, memberCount=%d",
-		ws.ID, envName, bkMonitorProjectID, len(expectedMembers),
+		ctx, "sync admin/sre to user group with retry, ws=%s, apm=%s, bk_biz_id=%d, memberCount=%d",
+		ws.ID, apmName, bkMonitorProjectID, len(expectedMembers),
 	)
 
 	// 使用指数退避重试，仅 NotFound 时重试，其他错误立即终止
@@ -375,7 +375,7 @@ func (s *UserGroupService) SyncMembersForEnvWithRetry(
 
 	retryErr := backoff.Retry(func() error {
 		syncErr := s.ensureMembersForEnvOnce(
-			ctx, bkMonitorProjectID, expectedMembers, envName, operator,
+			ctx, bkMonitorProjectID, expectedMembers, apmName, operator,
 		)
 		if syncErr == nil {
 			return nil
@@ -385,15 +385,15 @@ func (s *UserGroupService) SyncMembersForEnvWithRetry(
 			return backoff.Permanent(syncErr)
 		}
 		log.Debugf(
-			ctx, "user group not found, will retry, ws=%s, env=%s, bk_biz_id=%d", ws.ID, envName, bkMonitorProjectID,
+			ctx, "user group not found, will retry, ws=%s, apm=%s, bk_biz_id=%d", ws.ID, apmName, bkMonitorProjectID,
 		)
 		return syncErr
 	}, bo)
 
 	if retryErr == nil {
 		log.Debugf(
-			ctx, "sync admin/sre to user group success, ws=%s, env=%s, bk_biz_id=%d, memberCount=%d",
-			ws.ID, envName, bkMonitorProjectID, len(expectedMembers),
+			ctx, "sync admin/sre to user group success, ws=%s, apm=%s, bk_biz_id=%d, memberCount=%d",
+			ws.ID, apmName, bkMonitorProjectID, len(expectedMembers),
 		)
 		return
 	}
@@ -401,15 +401,15 @@ func (s *UserGroupService) SyncMembersForEnvWithRetry(
 	if errors.Is(retryErr, ErrNoticeGroupNotFound) {
 		log.Warnf(
 			ctx,
-			"APM Alarm Group Member Synchronization Failed After Creation, ws=%s, env=%s, bk_biz_id=%d, err=%v",
-			ws.ID, envName, bkMonitorProjectID, retryErr,
+			"APM Alarm Group Member Synchronization Failed After Creation, ws=%s, apm=%s, bk_biz_id=%d, err=%v",
+			ws.ID, apmName, bkMonitorProjectID, retryErr,
 		)
 	} else {
 		log.Errorf(
 			ctx,
 			"sync admin/sre to user group failed(non-NotFound), stop retry, "+
-				"ws=%s, env=%s, bk_biz_id=%d, err=%v",
-			ws.ID, envName, bkMonitorProjectID, retryErr,
+				"ws=%s, apm=%s, bk_biz_id=%d, err=%v",
+			ws.ID, apmName, bkMonitorProjectID, retryErr,
 		)
 	}
 }

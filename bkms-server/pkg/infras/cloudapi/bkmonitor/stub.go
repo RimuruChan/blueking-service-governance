@@ -110,16 +110,16 @@ func NewStub(operator string) *StubClient {
 func (s *StubClient) CreateApmApp(
 	ctx context.Context,
 	bkBizID int64,
-	bcsProjectCode, envName, description, operator, workspaceID string,
+	bcsProjectCode, apmName, alias, description, operator, workspaceID string,
 ) (*ApmApp, error) {
-	log.Infof(ctx, "Stub: CreateApmApp request: bkBizID=%d, project=%s, env=%s, operator=%s",
-		bkBizID, bcsProjectCode, envName, operator)
+	log.Infof(ctx, "Stub: CreateApmApp request: bkBizID=%d, project=%s, apmName=%s, alias=%s, operator=%s",
+		bkBizID, bcsProjectCode, apmName, alias, operator)
 
 	app := &ApmApp{
 		ID:          time.Now().UnixMilli(),
-		Token:       fmt.Sprintf("stub-token-%s-%d", envName, time.Now().Unix()),
+		Token:       fmt.Sprintf("stub-token-%s-%d", apmName, time.Now().Unix()),
 		BkBizID:     bkBizID,
-		AppName:     envName,
+		AppName:     apmName,
 		Description: description,
 		Creator:     operator,
 		CreatedAt:   time.Now().Format("2006-01-02 15:04:05"),
@@ -134,11 +134,11 @@ func (s *StubClient) CreateApmApp(
 }
 
 // GetApmApp 模拟获取 APM 应用详情
-func (s *StubClient) GetApmApp(ctx context.Context, bkBizID, apmAppID int64, envName string) (*ApmApp, error) {
-	log.Infof(ctx, "Stub: GetApmApp request: bkBizID=%d, apmAppID=%d, envName=%s", bkBizID, apmAppID, envName)
+func (s *StubClient) GetApmApp(ctx context.Context, bkBizID, apmAppID int64, apmName string) (*ApmApp, error) {
+	log.Infof(ctx, "Stub: GetApmApp request: bkBizID=%d, apmAppID=%d, apmName=%s", bkBizID, apmAppID, apmName)
 
 	for _, app := range s.allApps() {
-		if (apmAppID > 0 && app.ID == apmAppID) || (envName != "" && app.AppName == envName) {
+		if (apmAppID > 0 && app.ID == apmAppID) || (apmName != "" && app.AppName == apmName) {
 			return app, nil
 		}
 	}
@@ -151,17 +151,17 @@ func (s *StubClient) GetApmApp(ctx context.Context, bkBizID, apmAppID int64, env
 func (s *StubClient) GetOrCreate(
 	ctx context.Context,
 	bkBizID int64,
-	bcsProjectCode, envName, description, operator, workspaceID string,
+	bcsProjectCode, apmName, alias, description, operator, workspaceID string,
 ) (*ApmApp, error) {
-	log.Infof(ctx, "Stub: GetOrCreate request: bkBizID=%d, envName=%s", bkBizID, envName)
+	log.Infof(ctx, "Stub: GetOrCreate request: bkBizID=%d, apmName=%s", bkBizID, apmName)
 
 	for _, app := range s.allApps() {
-		if app.AppName == envName {
+		if app.AppName == apmName {
 			return app, nil
 		}
 	}
 
-	return s.CreateApmApp(ctx, bkBizID, bcsProjectCode, envName, description, operator, workspaceID)
+	return s.CreateApmApp(ctx, bkBizID, bcsProjectCode, apmName, alias, description, operator, workspaceID)
 }
 
 // ListApmApp 模拟列出 APM 应用

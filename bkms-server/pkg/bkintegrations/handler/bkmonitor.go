@@ -25,6 +25,7 @@ import (
 	"github.com/pkg/errors"
 	"github.com/samber/lo"
 	"github.com/spf13/cast"
+	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/TencentBlueKing/blueking-service-governance/bkms-server/pkg/bkintegrations/serializer"
 	"github.com/TencentBlueKing/blueking-service-governance/bkms-server/pkg/common/bkerrs"
@@ -44,7 +45,6 @@ import (
 	bkmmodel "github.com/TencentBlueKing/blueking-service-governance/bkms-server/pkg/observability/bkmonitor"
 	"github.com/TencentBlueKing/blueking-service-governance/bkms-server/pkg/server/ginutils"
 	ginperm "github.com/TencentBlueKing/blueking-service-governance/bkms-server/pkg/server/ginutils/perm"
-	storereg "github.com/TencentBlueKing/blueking-service-governance/bkms-server/pkg/server/registry"
 	"github.com/TencentBlueKing/blueking-service-governance/bkms-server/pkg/store"
 	"github.com/TencentBlueKing/blueking-service-governance/bkms-server/pkg/workload/appmodelcore/appmodel"
 	"github.com/TencentBlueKing/blueking-service-governance/bkms-server/pkg/workload/appmodelcore/appspec"
@@ -170,21 +170,22 @@ func (h *Handler) ListApms(c *gin.Context) {
 		return
 	}
 
-	envList, err := store.Of(h.registry.DB, envmodel.EnvMeta).
-		List(ctx, envmodel.StdEnvsIn(ws.ID), envmodel.NewestFirst())
-	if err != nil {
-		bkerrs.AbortWithErr(c, err)
-		return
-	}
-	envMap := lo.SliceToMap(envList, func(item envmodel.Environment) (string, envmodel.Environment) {
-		return item.Name, item
-	})
-
 	apmMap, err := bkmmodel.GetApmIDMap(ctx, h.registry.DB, ws.ID)
 	if err != nil {
-		bkerrs.AbortInternal(c, errors.Wrap(err, "list apm from store"))
+		bkerrs.AbortWithErr(c, errors.Wrap(err, "list apm from store"))
 		return
 	}
+
+	envs, err := store.Of(h.registry.DB, envmodel.EnvMeta).List(ctx, envmodel.InWorkspace(ws.ID))
+	if err != nil {
+		bkerrs.AbortWithErr(c, errors.Wrapf(err, "list environments of workspace %s", ws.ID))
+		return
+	}
+	// 与标准环境同名的 APM 按该环境类型分类；关联环境按 ID 取展示信息，已删除的环境查不到
+	stdEnvTypes := lo.FilterSliceToMap(envs, func(env envmodel.Environment) (string, string, bool) {
+		return env.Name, env.Type, !env.IsFeatureEnv()
+	})
+	envByID := lo.KeyBy(lo.ToSlicePtr(envs), func(env *envmodel.Environment) bson.ObjectID { return env.ID })
 
 	results := lo.Map(resp, func(item *bkmapi.ApmApp, _ int) *serializer.ApmOutput {
 		data := &serializer.ApmOutput{
@@ -200,14 +201,14 @@ func (h *Handler) ListApms(c *gin.Context) {
 		if !createdAt.IsZero() {
 			data.CreatedAt = &createdAt
 		}
-		if envData, ok := envMap[data.Name]; ok {
-			data.Type = envData.Type
+		if envType, ok := stdEnvTypes[data.Name]; ok {
+			data.Type = envType
 		}
 		if storedApm, ok := apmMap[item.ID]; ok {
 			data.AssociatedEnvs = lo.Map(
 				storedApm.AssociatedEnvs,
 				func(info bkmmodel.EnvInfo, _ int) *serializer.ApmEnvInfoOutput {
-					return new(serializer.ApmEnvInfoOutput).FromModel(info)
+					return new(serializer.ApmEnvInfoOutput).FromModel(info, envByID[info.EnvID])
 				},
 			)
 		}
@@ -272,7 +273,7 @@ func (h *Handler) CreateEnvApm(c *gin.Context) {
 		return
 	}
 
-	apmSvc := bkmmodel.NewApmService(storereg.G().DB)
+	apmSvc := bkmmodel.NewApmService(h.registry.DB)
 	apm, err := apmSvc.CreateAndBindToEnv(
 		ctx,
 		env.ID,
@@ -294,8 +295,8 @@ func (h *Handler) CreateEnvApm(c *gin.Context) {
 	}
 
 	// APM 创建成功后，异步将 workspace 下 admin/sre 人员同步到新告警组
-	go bkmmodel.NewUserGroupService(storereg.G().DB).SyncMembersForEnvWithRetry(
-		context.WithoutCancel(ctx), ws, env.Name, auth.MustGetUser(ctx).ID,
+	go bkmmodel.NewUserGroupService(h.registry.DB).SyncMembersForEnvWithRetry(
+		context.WithoutCancel(ctx), ws, apm.Name, auth.MustGetUser(ctx).ID,
 	)
 
 	ginutils.OK(c, &serializer.CreateEnvApmResp{Data: &serializer.ApmOutput{
@@ -303,7 +304,8 @@ func (h *Handler) CreateEnvApm(c *gin.Context) {
 		Token: apm.Token,
 		Name:  apm.Name,
 		AssociatedEnvs: lo.Map(apm.AssociatedEnvs, func(info bkmmodel.EnvInfo, _ int) *serializer.ApmEnvInfoOutput {
-			return new(serializer.ApmEnvInfoOutput).FromModel(info)
+			// 复用同名 APM 时可能已关联其他环境，只为本次绑定的环境补充展示信息
+			return new(serializer.ApmEnvInfoOutput).FromModel(info, lo.Ternary(info.EnvID == env.ID, env, nil))
 		}),
 	}})
 }
@@ -341,7 +343,7 @@ func (h *Handler) BindApmToEnv(c *gin.Context) {
 		return
 	}
 
-	apmSvc := bkmmodel.NewApmService(storereg.G().DB)
+	apmSvc := bkmmodel.NewApmService(h.registry.DB)
 	apm, err := apmSvc.Get(
 		ctx,
 		cast.ToInt64(uriInput.ApmID),

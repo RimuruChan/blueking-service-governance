@@ -40,6 +40,7 @@ var _ = Describe("ResetStubStateForTest", func() {
 				-2001,
 				"project-a",
 				"temp-env",
+				"temp-env",
 				"desc",
 				"tester",
 				"ws-1",

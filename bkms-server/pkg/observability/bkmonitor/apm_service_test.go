@@ -116,6 +116,17 @@ var _ = Describe("ApmService", func() {
 				Expect(result.Name).To(Equal("existing-apm"))
 				Expect(result.Token).To(Equal("existing-token"))
 			})
+
+			// 本地记录属于其他工作空间时，应拒绝返回
+			It("should return ErrApmAppNotFound when local APM belongs to another workspace", func() {
+				result, err := svc.Get(ctx, 2001, CreateApmInstParams{
+					WorkspaceID:  "other-workspace",
+					Username:     "test-user",
+					BkmProjectID: 100,
+				})
+				Expect(err).To(MatchError(bkmonitor.ErrApmAppNotFound))
+				Expect(result).To(BeNil())
+			})
 		})
 
 		Context("when not found locally and needs to fetch from remote", func() {
@@ -327,6 +338,42 @@ var _ = Describe("ApmService", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(bound.ApmID).To(Equal(int64(6001)))
 					assertApmEnvVars(ctx, db, "test-workspace", "new-env", "new-token")
+				})
+			})
+
+			// 环境名超过蓝鲸监控 APM 名称上限时，APM 改用环境 ID 命名，别名和变量仍用原环境名
+			It("should name the APM by env ID when the env name is too long", func() {
+				mockey.PatchConvey("overlong env name", GinkgoT(), func() {
+					envID := bson.NewObjectID()
+					envName := "feat-very-long-application-identifier-for-order-service-1"
+					apmName := "feat-" + envID.Hex()
+
+					mockClient := &bkmonitor.MonitorGatewayClient{ApiClient: new(bkmonitor.ApiClient)}
+					mockey.Mock(bkmonitor.NewMonitorClient).Return(mockClient, nil).Build()
+					var requestedName, requestedAlias string
+					mockey.Mock((*bkmonitor.MonitorGatewayClient).GetOrCreate).To(func(
+						_ *bkmonitor.MonitorGatewayClient,
+						_ context.Context,
+						_ int64,
+						_, name, alias, _, _, _ string,
+					) (*bkmonitor.ApmApp, error) {
+						requestedName, requestedAlias = name, alias
+						return &bkmonitor.ApmApp{ID: 6002, AppName: name, Token: "long-token", BkBizID: 100}, nil
+					}).Build()
+					mockey.Mock((*bkmonitor.MonitorGatewayClient).GetApmApp).Return(&bkmonitor.ApmApp{
+						ID: 6002, AppName: apmName, Token: "long-token", BkBizID: 100,
+					}, nil).Build()
+
+					result, err := svc.CreateAndBindToEnv(ctx, envID, envName, "bcs-project", CreateApmInstParams{
+						WorkspaceID:  "test-workspace",
+						Username:     "test-user",
+						BkmProjectID: 100,
+					})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(requestedName).To(Equal(apmName))
+					Expect(requestedAlias).To(Equal(envName))
+					Expect(result.AssociatedEnvs).To(ConsistOf(EnvInfo{EnvID: envID, EnvName: envName}))
+					assertApmEnvVars(ctx, db, "test-workspace", envName, "long-token")
 				})
 			})
 		})

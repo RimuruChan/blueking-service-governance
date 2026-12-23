@@ -24,6 +24,7 @@ import (
 
 	"github.com/samber/lo"
 
+	envmodel "github.com/TencentBlueKing/blueking-service-governance/bkms-server/pkg/core/env/model"
 	bkmmodel "github.com/TencentBlueKing/blueking-service-governance/bkms-server/pkg/observability/bkmonitor"
 	_ "github.com/TencentBlueKing/blueking-service-governance/bkms-server/pkg/server/ginutils/validators" // register global validators
 )
@@ -102,16 +103,21 @@ type ApmOutput struct {
 type ApmEnvInfoOutput struct {
 	EnvID   string `json:"envID"`
 	EnvName string `json:"envName"`
+	// EnvDisplayName 环境展示名，环境已删除时为空
+	EnvDisplayName string `json:"envDisplayName,omitempty"`
+	// EnvKind 环境类别（standard / feature），环境已删除时为空
+	EnvKind string `json:"envKind,omitempty"`
 }
 
-// FromModel 从领域模型填充输出字段
-func (o *ApmEnvInfoOutput) FromModel(info bkmmodel.EnvInfo) *ApmEnvInfoOutput {
-	if o == nil {
-		return nil
-	}
+// FromModel 从领域模型填充输出字段；env 为关联环境的当前记录，为 nil 时不填展示信息
+func (o *ApmEnvInfoOutput) FromModel(info bkmmodel.EnvInfo, env *envmodel.Environment) *ApmEnvInfoOutput {
 	*o = ApmEnvInfoOutput{
 		EnvID:   info.EnvID.Hex(),
 		EnvName: info.EnvName,
+	}
+	if env != nil {
+		o.EnvDisplayName = env.DisplayName
+		o.EnvKind = string(env.GetKind())
 	}
 	return o
 }
