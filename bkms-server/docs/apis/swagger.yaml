@@ -1715,7 +1715,13 @@ definitions:
     type: object
   serializer.ApmEnvInfoOutput:
     properties:
+      envDisplayName:
+        description: EnvDisplayName 环境展示名，环境已删除时为空
+        type: string
       envID:
+        type: string
+      envKind:
+        description: EnvKind 环境类别（standard / feature），环境已删除时为空
         type: string
       envName:
         type: string
@@ -2024,6 +2030,12 @@ definitions:
     type: object
   serializer.AppImageOutputObj:
     properties:
+      buildConfigID:
+        description: 产出该镜像的构建配置 ID；非平台构建或无法关联时为空
+        type: string
+      buildConfigName:
+        description: 产出该镜像的构建配置名称；非平台构建或无法关联时为空
+        type: string
       builtAt:
         description: 镜像构建时间
         type: string
@@ -5289,6 +5301,12 @@ definitions:
     type: object
   serializer.DeployableImageTagOutputObj:
     properties:
+      buildConfigID:
+        description: 产出该镜像的构建配置 ID；非平台构建或无法关联时为空
+        type: string
+      buildConfigName:
+        description: 产出该镜像的构建配置名称；非平台构建或无法关联时为空
+        type: string
       builtAt:
         description: 镜像构建时间
         type: string
@@ -18495,6 +18513,10 @@ paths:
         in: query
         name: keyword
         type: string
+      - description: 按构建配置 ID 筛选
+        in: query
+        name: buildConfigID
+        type: string
       - description: 分页参数：页码，从 1 开始
         in: query
         name: page
@@ -20498,6 +20520,10 @@ paths:
       - description: 搜索关键字
         in: query
         name: keyword
+        type: string
+      - description: 按构建配置 ID 筛选
+        in: query
+        name: buildConfigID
         type: string
       - description: 分页参数：页码，从 1 开始
         in: query

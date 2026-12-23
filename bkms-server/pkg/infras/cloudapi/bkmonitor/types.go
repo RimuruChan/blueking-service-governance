@@ -134,14 +134,16 @@ type CreateApmAppReq struct {
 }
 
 // NewDefaultCreateApmAppReq 创建默认的 APM 应用创建请求
-func NewDefaultCreateApmAppReq(bkBizID int64, projectCode, name, description, operator string) *CreateApmAppReq {
+func NewDefaultCreateApmAppReq(
+	bkBizID int64, projectCode, name, alias, description, operator string,
+) *CreateApmAppReq {
 	if bkBizID > 0 {
 		bkBizID = -bkBizID
 	}
 
 	return &CreateApmAppReq{
 		AppName:          name,
-		AppAlias:         name,
+		AppAlias:         alias,
 		Description:      description,
 		BkBizID:          bkBizID,
 		EnabledLog:       true,

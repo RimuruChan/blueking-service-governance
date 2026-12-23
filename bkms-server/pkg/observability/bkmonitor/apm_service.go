@@ -57,9 +57,12 @@ func (s *ApmService) Get(
 	apmID int64,
 	param CreateApmInstParams,
 ) (*ApmInstConfig, error) {
-	// Try local store first
+	// apmID 全局唯一，本地记录可能属于其他工作空间；与远端按当前业务查询一致，视为不存在
 	apm, err := s.apms().Get(ctx, ApmByApmID(apmID))
 	if err == nil {
+		if apm.WorkspaceID != param.WorkspaceID {
+			return nil, errors.Wrapf(bkmapi.ErrApmAppNotFound, "apm %d not in workspace %s", apmID, param.WorkspaceID)
+		}
 		return apm, nil
 	}
 	if !errors.Is(err, ErrApmInstConfigNotFound) {
@@ -178,8 +181,15 @@ func (s *ApmService) CreateAndBindToEnv(
 	envName, bcsProjectCode string,
 	param CreateApmInstParams,
 ) (*ApmInstConfig, error) {
+	// 特性环境名 feat-<appID>-<index> 可能超过 APM 名称上限，此时 APM 名改用环境 ID；
+	// 别名不受该限制，仍用原环境名，便于在蓝鲸监控中辨认；变量也按原环境名下发。
+	apmName := envName
+	if len(apmName) > bkmapi.MaxApmAppNameLen {
+		apmName = "feat-" + envID.Hex()
+	}
+
 	// 1. Check local store for existing APM with same name
-	apm, err := s.apms().Get(ctx, ApmByName(param.WorkspaceID, envName))
+	apm, err := s.apms().Get(ctx, ApmByName(param.WorkspaceID, apmName))
 	if err != nil && !errors.Is(err, ErrApmInstConfigNotFound) {
 		return nil, errors.Wrap(err, "get apm by name")
 	}
@@ -194,6 +204,7 @@ func (s *ApmService) CreateAndBindToEnv(
 			ctx,
 			param.BkmProjectID,
 			bcsProjectCode,
+			apmName,
 			envName,
 			envName,
 			param.Username,

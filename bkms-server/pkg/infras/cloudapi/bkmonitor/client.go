@@ -50,19 +50,19 @@ const (
 
 // MonitorClient 蓝鲸监控统一客户端接口。
 type MonitorClient interface {
-	// CreateApmApp 创建 APM 应用
+	// CreateApmApp 创建 APM 应用；apmName 最长 MaxApmAppNameLen，alias 为页面展示的别名
 	CreateApmApp(
 		ctx context.Context,
 		bkBizID int64,
-		bcsProjectCode, envName, description, operator, workspaceID string,
+		bcsProjectCode, apmName, alias, description, operator, workspaceID string,
 	) (*ApmApp, error)
 	// GetApmApp 获取 APM 应用详情
-	GetApmApp(ctx context.Context, bkBizID, apmAppID int64, envName string) (*ApmApp, error)
+	GetApmApp(ctx context.Context, bkBizID, apmAppID int64, apmName string) (*ApmApp, error)
 	// GetOrCreate 创建或获取 APM 应用
 	GetOrCreate(
 		ctx context.Context,
 		bkBizID int64,
-		bcsProjectCode, envName, description, operator, workspaceID string,
+		bcsProjectCode, apmName, alias, description, operator, workspaceID string,
 	) (*ApmApp, error)
 	// ListApmApp 列出 APM 应用
 	ListApmApp(ctx context.Context, bkBizID int64) ([]*ApmApp, error)

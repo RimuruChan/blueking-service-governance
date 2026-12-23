@@ -9395,6 +9395,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "按构建配置 ID 筛选",
+                        "name": "buildConfigID",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "分页参数：页码，从 1 开始",
                         "name": "page",
@@ -12513,6 +12519,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "搜索关键字",
                         "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "按构建配置 ID 筛选",
+                        "name": "buildConfigID",
                         "in": "query"
                     },
                     {
@@ -26931,7 +26943,15 @@ const docTemplate = `{
         "serializer.ApmEnvInfoOutput": {
             "type": "object",
             "properties": {
+                "envDisplayName": {
+                    "description": "EnvDisplayName 环境展示名，环境已删除时为空",
+                    "type": "string"
+                },
                 "envID": {
+                    "type": "string"
+                },
+                "envKind": {
+                    "description": "EnvKind 环境类别（standard / feature），环境已删除时为空",
                     "type": "string"
                 },
                 "envName": {
@@ -27390,6 +27410,14 @@ const docTemplate = `{
         "serializer.AppImageOutputObj": {
             "type": "object",
             "properties": {
+                "buildConfigID": {
+                    "description": "产出该镜像的构建配置 ID；非平台构建或无法关联时为空",
+                    "type": "string"
+                },
+                "buildConfigName": {
+                    "description": "产出该镜像的构建配置名称；非平台构建或无法关联时为空",
+                    "type": "string"
+                },
                 "builtAt": {
                     "description": "镜像构建时间",
                     "type": "string"
@@ -32144,6 +32172,14 @@ const docTemplate = `{
         "serializer.DeployableImageTagOutputObj": {
             "type": "object",
             "properties": {
+                "buildConfigID": {
+                    "description": "产出该镜像的构建配置 ID；非平台构建或无法关联时为空",
+                    "type": "string"
+                },
+                "buildConfigName": {
+                    "description": "产出该镜像的构建配置名称；非平台构建或无法关联时为空",
+                    "type": "string"
+                },
                 "builtAt": {
                     "description": "镜像构建时间",
                     "type": "string"

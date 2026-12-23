@@ -133,9 +133,9 @@ func (c *MonitorGatewayClient) SaveUserGroup(ctx context.Context, req *SaveUserG
 func (c *MonitorGatewayClient) CreateApmApp(
 	ctx context.Context,
 	bkBizID int64,
-	bcsProjectCode, envName, description, operator, workspaceID string,
+	bcsProjectCode, apmName, alias, description, operator, workspaceID string,
 ) (*ApmApp, error) {
-	req := NewDefaultCreateApmAppReq(bkBizID, bcsProjectCode, envName, description, operator)
+	req := NewDefaultCreateApmAppReq(bkBizID, bcsProjectCode, apmName, alias, description, operator)
 	if err := req.Validate(); err != nil {
 		return nil, err
 	}
@@ -150,16 +150,16 @@ func (c *MonitorGatewayClient) CreateApmApp(
 		bkapi.OptSetRequestHeader(headerBkapiUserName, req.Operator),
 	)); err != nil {
 		if strings.Contains(err.Error(), "已被创建") {
-			metrics.CreateEnvApmFailed(workspaceID, envName, "already_exists")
+			metrics.CreateEnvApmFailed(workspaceID, apmName, "already_exists")
 			return nil, ErrApmAppDuplicate
 		}
-		metrics.CreateEnvApmFailed(workspaceID, envName, "create_failed")
+		metrics.CreateEnvApmFailed(workspaceID, apmName, "create_failed")
 		return nil, errors.Wrapf(err, "create apm app failed, bk_biz_id: %d, app_name: %s", req.BkBizID, req.AppName)
 	}
 
 	result, err := c.GetApmApp(ctx, req.BkBizID, 0, req.AppName)
 	if err != nil {
-		metrics.CreateEnvApmFailed(workspaceID, envName, "query_after_create_failed")
+		metrics.CreateEnvApmFailed(workspaceID, apmName, "query_after_create_failed")
 		return nil, errors.Wrap(err, "get apm app after creation failed")
 	}
 
@@ -170,9 +170,9 @@ func (c *MonitorGatewayClient) CreateApmApp(
 func (c *MonitorGatewayClient) GetApmApp(
 	ctx context.Context,
 	bkBizID, apmAppID int64,
-	envName string,
+	apmName string,
 ) (*ApmApp, error) {
-	req := NewGetApmAppReq(bkBizID, apmAppID, envName)
+	req := NewGetApmAppReq(bkBizID, apmAppID, apmName)
 	if err := req.Validate(); err != nil {
 		return nil, err
 	}
@@ -209,13 +209,13 @@ func (c *MonitorGatewayClient) GetApmApp(
 func (c *MonitorGatewayClient) GetOrCreate(
 	ctx context.Context,
 	bkBizID int64,
-	bcsProjectCode, envName, description, operator, workspaceID string,
+	bcsProjectCode, apmName, alias, description, operator, workspaceID string,
 ) (*ApmApp, error) {
-	if result, err := c.GetApmApp(ctx, bkBizID, 0, envName); err == nil {
+	if result, err := c.GetApmApp(ctx, bkBizID, 0, apmName); err == nil {
 		return result, nil
 	}
 
-	return c.CreateApmApp(ctx, bkBizID, bcsProjectCode, envName, description, operator, workspaceID)
+	return c.CreateApmApp(ctx, bkBizID, bcsProjectCode, apmName, alias, description, operator, workspaceID)
 }
 
 // ListApmApp 列出 APM 应用。
